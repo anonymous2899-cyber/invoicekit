@@ -4,7 +4,7 @@ import sys
 PATTERN = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 
 
-def next_version(current: str, bump: str) -> str;
+def next_version(current: str, bump: str) -> str:
     match = PATTERN.fullmatch(current.strip())
     if not match:
         raise ValueError(f"not a version: {current!r}")
@@ -18,9 +18,9 @@ def next_version(current: str, bump: str) -> str;
     raise ValueError(f"unknown bump : {bump!r}")
 
 
-def main(argv: list[str] | None = None) ->
+def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 2
+    if len(args) != 2:
         print("usage: next_version.py CURRENT BUMP", file=sys.stderr)
         return 2
     try:
