@@ -1,6 +1,6 @@
 import pytest
 
-from invoicekit.totals import LineItem, invoice_total, subtotal
+from invoicekit.totals import LineItem, format_money, invoice_total, subtotal
 
 ITEMS = [LineItem("Design", 2, 150.0), LineItem("Hosting", 1, 49.99)]
 
@@ -24,3 +24,14 @@ def test_invoice_total(tax, discount, expected):
 def test_negative_values_rejected():
     with pytest.raises(ValueError):
         invoice_total(ITEMS, tax_rate=-0.1)
+
+@pytest.mark.parametrize(
+    "amount, currency, expected",
+    [
+        (1234.5, "$", "$1,234.50"),
+        (0, "€", "€0.00"),
+        (99.99, "$", "$100.00")
+    ],
+)
+def test_format_money(amount, currency, expected):
+    assert format_money(amount, currency) == expected
