@@ -1,0 +1,97 @@
+name: Reusable release
+
+on:
+  workflow_call:
+    inputs:
+      bump:
+        description: "major, minor or patch"
+        required: true
+        type: string
+      target-sha:
+        description: "The commit to release"
+        required: true
+        type: string
+      python-version:
+        required: false
+        type: string
+        default: "3.13"
+    outputs:
+      version:
+        description: "The version that was released"
+        value: ${{ jobs.version.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target-sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Work out the next version
+        id : next
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          LATEST=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          NEXT=$(python scripts/next_version.py "${LATEST:-v0.0.0}" "$BUMP")
+          echo "Latest tag: ${LATEST:-none} Bump: ${BUMP} Next: ${NEXT}"
+          echo "version=${NEXT}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target-sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: requirments-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Run tests before releasing
+        run: python -m pytest -q
+      - name: Stamp the version into pyproject.toml
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          sed -i "s/^version = \".*\"/version = \"${VERSION#v}\"/" pyproject.toml
+          grep '^version' pyproject.toml
+      - name: Build package
+        run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the release with changelog and assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ inputs.target-sha }}
+        run: |
+          gh release create "$VERSION" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" \
+            --title "$VERSION" \
+            --generate-notes
