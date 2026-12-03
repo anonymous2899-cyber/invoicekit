@@ -20,3 +20,7 @@ def invoice_total(items: list[LineItem], tax_rate: float = 0.0, discount: float 
         raise ValueError("tax rate and discount cannot be negative")
     taxable = subtotal(items) - discount
     return round(taxable * (1 + tax_rate), 2)
+
+def format_money(amount: float, currency: str = "$") -> str:
+    """Format an amount"""
+    return f"{currency}{amount:,.2f}"
