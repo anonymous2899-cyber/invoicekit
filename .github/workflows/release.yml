@@ -1,0 +1,58 @@
+name: Release
+
+on: 
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        required: true
+        type: choice
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+jobs:
+  decide:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    outputs:
+      bump: ${{ steps.pick.outputs.bump }}
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - name: Pick the bump from the PR labels
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          MANUAL_BUMP: ${{ inputs.bump }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            BUMP="$MANUAL_BUMP"
+            SHA="$GITHUB_SHA"
+          else
+            BUMP=""
+            SHA="$MERGE_SHA"
+            for level in major minor patch; do
+              case " $LABELS " in
+                *" release:$level "*) BUMP="$level"; break ;;
+              esac
+            done
+          fi
+          echo "Labels: ${LABLES:-none} Bump: ${BUMP:-none (no release)}"
+          echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: decide
+    if: needs.decide.outputs.bump != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-reusable.yml
+    with:
+      bump: ${{ needs.decide.outputs.bump }}
+      target-sha: ${{ needs.decide.outputs.sha }}
