@@ -36,3 +36,6 @@ def test_negative_values_rejected():
 )
 def test_format_money(amount, currency, expected):
     assert format_money(amount, currency) == expected
+
+def test_discount_larger_than_subtotal_gives_zero():
+    assert invoice_total([LineItem("Tea", 1, 10.0)], discount=25.0) == 0.0
