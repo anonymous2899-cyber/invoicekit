@@ -25,12 +25,13 @@ def test_negative_values_rejected():
     with pytest.raises(ValueError):
         invoice_total(ITEMS, tax_rate=-0.1)
 
+
 @pytest.mark.parametrize(
     "amount, currency, expected",
     [
         (1234.5, "$", "$1,234.50"),
         (0, "€", "€0.00"),
-        (99.99, "$", "$100.00")
+        (99.999, "$", "$100.00")
     ],
 )
 def test_format_money(amount, currency, expected):
